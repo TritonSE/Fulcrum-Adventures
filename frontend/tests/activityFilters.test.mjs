@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { it } from "node:test";
 
 import { matchesActivityFilter, matchesEnvironment } from "../src/utils/activityFilters.ts";
+
 import { loadSource } from "./helpers/loadSource.cjs";
 
 const activity = {

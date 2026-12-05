@@ -34,6 +34,10 @@ Both build profiles currently use `https://fulcrum-backend.vercel.app`. Deploy t
 
 Activity notes, ratings, and optional dates are saved on-device per activity. They survive app restarts but do not sync between devices and may be removed when the app is uninstalled.
 
+Mobile Downloads saves activity instructions and the activity photo to device storage. Success appears only after the photo (when present) and activity record are saved. Videos remain online. Downloads have no removal control. Existing text-only downloads need another tap on Download to save their photo. Upload missing activity photos through the admin portal; published content updates do not require a new app binary.
+
+Before releasing the next build, download an activity with a photo, enable airplane mode with Wi-Fi off, fully close the app, and reopen it from Library → Downloads. Verify the photo and Prep/Play/Debrief text. Also reorder bookmarks, background/reopen the app, and check the order survives; open activities from Home, Search, and categories and check History. Persistence tests use mocked storage/filesystem adapters and do not replace this device check.
+
 Local checks (no Expo/Apple/Google login required):
 
 ```bash

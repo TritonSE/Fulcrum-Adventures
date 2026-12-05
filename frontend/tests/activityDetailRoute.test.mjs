@@ -21,8 +21,10 @@ it("the shared detail route records each activity once and shows late-hydrated o
     rememberActivity: (activity) => remembered.push(activity.id),
     markViewed: (activityId) => viewed.push(activityId),
   };
+  const readParams = () => ({ id });
+  const readContext = () => state;
   const { default: Screen } = loadSource("src/app/activity/[id].tsx", {
-    "expo-router": { router: { back() {} }, useLocalSearchParams: () => ({ id }) },
+    "expo-router": { router: { back() {} }, useLocalSearchParams: readParams },
     "react-native": {
       ActivityIndicator: "Spinner",
       View: "View",
@@ -32,7 +34,7 @@ it("the shared detail route records each activity once and shows late-hydrated o
     },
     "../../components/ActivityDetail": "ActivityDetail",
     "../../components/NotesScreen": "NotesScreen",
-    "../../Context/useActivities": { useActivities: () => state },
+    "../../Context/useActivities": { useActivities: readContext },
     "../../data/mockActivities": { getActivityById: () => undefined },
     "../../services/activityMapper": { mapApiActivityToActivity: (value) => value },
     "../../services/api": {
