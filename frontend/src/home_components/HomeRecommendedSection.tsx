@@ -3,7 +3,6 @@ import { StyleSheet, Text, View } from "react-native";
 import { ActivityList } from "../components/ActivityList";
 import { RECOMMENDED_TITLES } from "../constants/homeSections";
 import { useActivities } from "../Context/useActivities";
-import { mockActivities } from "../data/mockActivities";
 
 import { SeeAll } from "./SeeAll";
 
@@ -28,10 +27,8 @@ const styles = StyleSheet.create({
 
 export function HomeRecommendedSection() {
   const { activities } = useActivities();
-  const sourceActivities = activities.length > 0 ? activities : mockActivities;
-
-  // Filter based on admin-selected list and show only 4 for the preview
-  const recommendedActivities = sourceActivities
+  // Only show activities supplied by the shared context, including its cached results.
+  const recommendedActivities = activities
     .filter((a) => RECOMMENDED_TITLES.includes(a.title))
     .slice(0, 4);
 
@@ -46,7 +43,6 @@ export function HomeRecommendedSection() {
         variant="condensed"
         horizontal={true}
         showHeader={false}
-        showApiStatus={false}
       />
     </View>
   );
