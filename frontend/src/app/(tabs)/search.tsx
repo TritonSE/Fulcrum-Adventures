@@ -13,6 +13,7 @@ import { useActivities } from "../../Context/useActivities";
 import { mapApiActivityToActivity } from "../../services/activityMapper";
 import { activitiesApi } from "../../services/api";
 import { styles } from "../../styles/search.styles";
+import { matchesActivityFilter } from "../../utils/activityFilters";
 
 import type { FilterState } from "../../components/FiltersModal";
 import type { ListActivitiesParams } from "../../services/api";
@@ -87,64 +88,6 @@ function convertFiltersToArray(filters: FilterState): string[] {
   if (filters.energyLevel && filters.energyLevel !== null)
     result.push(`Energy Level: ${filters.energyLevel}`);
   return result;
-}
-
-function matchesActivityFilter(
-  activity: Activity,
-  filters: FilterState,
-  searchText: string,
-): boolean {
-  if (
-    filters.duration &&
-    filters.duration.length > 0 &&
-    !filters.duration.some(
-      (range) => !(activity.duration.max < range.min || activity.duration.min > range.max),
-    )
-  ) {
-    return false;
-  }
-
-  if (
-    filters.gradeLevel &&
-    filters.gradeLevel.length > 0 &&
-    !filters.gradeLevel.some(
-      (range) => !(activity.gradeLevel.max < range.min || activity.gradeLevel.min > range.max),
-    )
-  ) {
-    return false;
-  }
-
-  if (
-    filters.groupSize &&
-    filters.groupSize.length > 0 &&
-    !filters.groupSize.some(
-      (range) => !(activity.groupSize.max < range.min || activity.groupSize.min > range.max),
-    )
-  ) {
-    return false;
-  }
-
-  if (filters.environment && filters.environment.length > 0) {
-    const isAnySelected = filters.environment.includes("Any Environment");
-
-    if (!isAnySelected && !filters.environment.includes(activity.environment)) {
-      return false;
-    }
-  }
-
-  if (filters.energyLevel && activity.energyLevel !== filters.energyLevel) {
-    return false;
-  }
-
-  if (searchText.trim().length > 0) {
-    const normalizedSearch = searchText.toLowerCase();
-    return (
-      activity.title.toLowerCase().includes(normalizedSearch) ||
-      activity.description.toLowerCase().includes(normalizedSearch)
-    );
-  }
-
-  return true;
 }
 
 function removeFilter(filters: FilterState, filterToRemove: string): FilterState {

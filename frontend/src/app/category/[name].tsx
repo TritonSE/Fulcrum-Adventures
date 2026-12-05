@@ -17,6 +17,7 @@ import { CATEGORY_COLORS, DEFAULT_CATEGORY_COLOR } from "../../constants/activit
 import { useActivities } from "../../Context/useActivities";
 import { mapApiActivityToActivity } from "../../services/activityMapper";
 import { activitiesApi } from "../../services/api";
+import { matchesEnvironment } from "../../utils/activityFilters";
 import { applyActivityState } from "../../utils/activityState";
 
 import type { FilterState } from "../../components/FiltersModal";
@@ -135,12 +136,7 @@ function matchesFilters(activity: Activity, filters: FilterState): boolean {
     )
   )
     return false;
-  if (
-    filters.environment &&
-    filters.environment.length > 0 &&
-    !filters.environment.includes(activity.environment)
-  )
-    return false;
+  if (!matchesEnvironment(activity, filters.environment)) return false;
   if (filters.energyLevel && activity.energyLevel !== filters.energyLevel) return false;
   return true;
 }

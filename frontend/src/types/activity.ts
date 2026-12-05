@@ -107,6 +107,7 @@ export type Activity = {
   description: string;
   energyLevel: EnergyLevel;
   environment: Environment;
+  environments?: Environment[];
   materials: string[];
   isSaved?: boolean;
   imageUrl?: string;

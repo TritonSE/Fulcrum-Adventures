@@ -211,6 +211,7 @@ export function mapApiActivityToActivity(apiActivity: ApiActivity): Activity {
     description: apiActivity.overview,
     energyLevel: apiActivity.energyLevel,
     environment: primaryEnvironment,
+    environments: apiActivity.environment,
     materials: apiActivity.materials,
     imageUrl: mapMediaUrl(apiActivity.thumbnailUrl),
     objective: apiActivity.objective,
