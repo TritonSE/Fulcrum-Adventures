@@ -50,7 +50,23 @@ npm run build
 
 Backend integration tests exercise HTTP routes with Firebase and MongoDB mocked; they do not prove the deployed configuration works. Expo export verifies JS/assets, not native signing or device behavior. After the SDK upgrade, create a new production build and upload it to TestFlight. Check cold launch, tab navigation, activity videos, swipe-to-delete, drag-to-reorder, notes persistence, signup, and the privacy link on a real device before submitting it for App Review.
 
-Before store submission: replace the placeholder icon/launch artwork; have the client review the privacy policy and support contact; complete screenshots, ratings, disclosures, and support details; test on real iOS and Android devices (and iPad while `supportsTablet` is enabled). Verify the admin can edit/upload/publish and view signups, anonymous users cannot access admin data, signup handles failures, and Notes persist after reopening/restarting.
+The app icon, Android adaptive icon, and launch screen now use the client's circle logo. See [artwork sources and preparation](frontend/assets/branding.md). These changes appear only in a new build, not in an already uploaded TestFlight build.
+
+Before store submission: have the client review the privacy policy and support contact; complete screenshots, ratings, disclosures, and support details; test on real iOS and Android devices (and iPad while `supportsTablet` is enabled). Verify the admin can edit/upload/publish and view signups, anonymous users cannot access admin data, signup handles failures, and Notes persist after reopening/restarting.
+
+## iOS testing and public release
+
+1. Test the current TestFlight build and collect issues. Combine fixes with the new artwork and SDK upgrade before starting another production build.
+2. Commit and push the changes. A Git push does not update an installed mobile app or publish it to the App Store.
+3. The developer runs the production EAS build and submission from `frontend/`, using the existing production profiles. Submission uploads the binary to App Store Connect; wait for Apple to process it and add it to the internal TestFlight group.
+4. Install and test that exact new build on a real device. Check cold launch, browsing/search/filtering, videos, bookmarks, playlists and reordering, notes after restarting, signup and its admin entry, and the privacy/support link. Check iPad layout while tablet support is enabled. Fix failures and repeat before choosing the release build.
+5. In App Store Connect, complete the app version's screenshots, description, keywords, category, age rating, privacy disclosures, support/privacy URLs, review contact, pricing, and availability. Explain that the app does not require sign-in in the review notes. Disclosures must include applicable third-party data practices, including embedded videos.
+6. Select the tested build in the version's Build section and choose **Manually release this version** under App Store Version Release. Click **Add for Review**, then **Submit for Review**. Adding the version to a draft alone does not send it to Apple.
+7. Address any App Review feedback. After approval, the manual-release status is **Pending Developer Release**. When ready to launch, click **Release This Version** and confirm. Apple says availability can take up to 24 hours.
+
+The App Manager role can submit for review and release the approved app. The same tested binary can be released; another build is needed only if the app itself changes. Prepare store text and screenshots while testing to avoid extra upload cycles. Android has a separate Play Console release process.
+
+References: [submit an app for review](https://developer.apple.com/help/app-store-connect/manage-submissions-to-app-review/submit-an-app), [manual release](https://developer.apple.com/help/app-store-connect/manage-your-apps-availability/select-an-app-store-version-release-option/).
 
 ## Privacy and support page
 
