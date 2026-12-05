@@ -8,14 +8,12 @@ import type { FlatList } from "react-native";
 import { ActivityList } from "@/components/ActivityList";
 import { POPULAR_TITLES } from "@/constants/homeSections";
 import { useActivities } from "@/Context/useActivities";
-import { mockActivities } from "@/data/mockActivities";
 import { HomePopUpPageHeaderSection } from "@/home_components/HomePopUpPageHeaderSection";
 
 export default function PopularScreen() {
   const { activities: stateActivities, toggleSaved } = useActivities();
   const listRef = useRef<FlatList<Activity>>(null);
-  const sourceActivities = stateActivities.length > 0 ? stateActivities : mockActivities;
-  const activities = sourceActivities.filter((activity) => POPULAR_TITLES.includes(activity.title));
+  const activities = stateActivities.filter((activity) => POPULAR_TITLES.includes(activity.title));
 
   useFocusEffect(
     useCallback(() => {
@@ -37,7 +35,6 @@ export default function PopularScreen() {
           variant="card"
           horizontal={false}
           showHeader={false}
-          showApiStatus={false}
           contentContainerStyle={{
             paddingTop: 8,
             paddingHorizontal: 16,

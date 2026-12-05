@@ -8,14 +8,12 @@ import type { FlatList } from "react-native";
 import { ActivityList } from "@/components/ActivityList";
 import { RECOMMENDED_TITLES } from "@/constants/homeSections";
 import { useActivities } from "@/Context/useActivities";
-import { mockActivities } from "@/data/mockActivities";
 import { HomePopUpPageHeaderSection } from "@/home_components/HomePopUpPageHeaderSection";
 
 export default function RecommendedScreen() {
   const { activities: stateActivities, toggleSaved } = useActivities();
   const listRef = useRef<FlatList<Activity>>(null);
-  const sourceActivities = stateActivities.length > 0 ? stateActivities : mockActivities;
-  const activities = sourceActivities.filter((activity) =>
+  const activities = stateActivities.filter((activity) =>
     RECOMMENDED_TITLES.includes(activity.title),
   );
 
@@ -39,7 +37,6 @@ export default function RecommendedScreen() {
           variant="card"
           horizontal={false}
           showHeader={false}
-          showApiStatus={false}
           contentContainerStyle={{
             paddingTop: 12,
             paddingHorizontal: 16,
