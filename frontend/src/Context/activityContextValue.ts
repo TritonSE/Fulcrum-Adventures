@@ -17,7 +17,8 @@ export type ActivityContextType = {
   isUsingCachedActivities: boolean;
   refreshActivities: () => Promise<void>;
   toggleSaved: (id: string) => void;
-  toggleDownload: (id: string) => void;
+  downloadActivity: (activity: Activity) => Promise<void>;
+  rememberActivity: (activity: Activity) => void;
   toggleHistory: (id: string) => void;
   togglePlaylist: (id: string) => void;
   reorderBookmarks: (newOrder: Activity[]) => void;

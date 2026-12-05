@@ -6,6 +6,8 @@ import ClockIcon from "../../assets/icons/clock.svg";
 import GradCapIcon from "../../assets/icons/grad_cap.svg";
 import PeopleIcon from "../../assets/icons/people.svg";
 import { CATEGORY_COLORS, DEFAULT_CATEGORY_COLOR } from "../constants/activityColors";
+import { useActivities } from "../Context/useActivities";
+import { getActivityImageUri } from "../services/activityDownloads";
 import {
   formatDuration,
   formatGradeLevel,
@@ -31,6 +33,8 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
   onSaveToggle,
   contextCategory,
 }) => {
+  const { rememberActivity } = useActivities();
+  const imageUri = getActivityImageUri(activity);
   const displayCategories = getSortedCategories(
     activity.categories || activity.category,
     contextCategory,
@@ -39,10 +43,16 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
   const extraCount = displayCategories.length - 1;
 
   return (
-    <TouchableOpacity style={styles.card} onPress={onPress}>
+    <TouchableOpacity
+      style={styles.card}
+      onPress={() => {
+        rememberActivity(activity);
+        onPress?.();
+      }}
+    >
       <View style={styles.imageContainer}>
-        {activity.imageUrl ? (
-          <Image source={{ uri: activity.imageUrl }} style={styles.image} resizeMode="cover" />
+        {imageUri ? (
+          <Image source={{ uri: imageUri }} style={styles.image} resizeMode="cover" />
         ) : (
           <View style={styles.imagePlaceholder} />
         )}
@@ -113,6 +123,7 @@ export const ActivityCard: React.FC<ActivityCardProps> = ({
             style={styles.bookmarkButton}
             onPress={(e) => {
               e.stopPropagation();
+              rememberActivity(activity);
               onSaveToggle?.(activity.id);
             }}
           >

@@ -1,6 +1,8 @@
 import { router } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  ActivityIndicator,
+  Alert,
   Animated,
   Easing,
   Image,
@@ -19,6 +21,7 @@ import YoutubePlayer from "react-native-youtube-iframe";
 import NoteIcon from "../../assets/NoteIcon";
 import { CATEGORY_COLORS, DEFAULT_CATEGORY_COLOR } from "../constants/activityColors";
 import { useActivities } from "../Context/useActivities";
+import { getActivityImageUri } from "../services/activityDownloads";
 import {
   formatDuration,
   formatGradeLevel,
@@ -710,11 +713,13 @@ function getCustomTabs(activity: Activity): CustomTabData[] {
 }
 
 export default function ActivityDetail({ activity, onBack, onOpenNotes }: ActivityDetailProps) {
-  const { activities, toggleDownload } = useActivities();
+  const { activities, downloadActivity } = useActivities();
   const currentActivity = activities.find((a) => a.id === activity.id) ?? activity;
 
   const displayCategories = getSortedCategories(activity.categories || activity.category);
 
+  const [isDownloading, setIsDownloading] = useState(false);
+  const downloadInFlight = useRef(false);
   const [activeTab, setActiveTab] = useState<string>("prep");
   const [scrollViewHeight, setScrollViewHeight] = useState(0);
   const [notification, setNotification] = useState<"download" | "bookmark" | null>(null);
@@ -731,11 +736,8 @@ export default function ActivityDetail({ activity, onBack, onOpenNotes }: Activi
   const ytId = getYouTubeId(activity.videoUrl ?? "");
 
   const thumbnailUrl = ytId ? `https://img.youtube.com/vi/${ytId}/maxresdefault.jpg` : null;
-  const imageSource = activity.imageUrl
-    ? { uri: activity.imageUrl }
-    : thumbnailUrl
-      ? { uri: thumbnailUrl }
-      : null;
+  const imageUri = getActivityImageUri(currentActivity);
+  const imageSource = imageUri ? { uri: imageUri } : thumbnailUrl ? { uri: thumbnailUrl } : null;
 
   const hideNotification = useCallback(() => {
     Animated.timing(notificationAnim, {
@@ -785,12 +787,24 @@ export default function ActivityDetail({ activity, onBack, onOpenNotes }: Activi
     setScrollViewHeight(height);
   };
 
-  const handleDownloadPress = () => {
-    if (!currentActivity.isDownloaded) {
-      toggleDownload(activity.id);
+  const handleDownloadPress = async () => {
+    if (downloadInFlight.current) return;
+    downloadInFlight.current = true;
+    setIsDownloading(true);
+    try {
+      await downloadActivity(currentActivity);
+      setNotification("download");
+    } catch (error) {
+      Alert.alert(
+        "Download not saved",
+        error instanceof Error
+          ? error.message
+          : "Check your connection and available storage, then try again.",
+      );
+    } finally {
+      downloadInFlight.current = false;
+      setIsDownloading(false);
     }
-
-    setNotification("download");
   };
 
   const handleNotificationAction = () => {
@@ -877,8 +891,19 @@ export default function ActivityDetail({ activity, onBack, onOpenNotes }: Activi
               </View>
 
               <View style={styles.actionIcons}>
-                <TouchableOpacity style={styles.actionIconCircle} onPress={handleDownloadPress}>
-                  <DownloadIcon />
+                <TouchableOpacity
+                  style={styles.actionIconCircle}
+                  onPress={() => {
+                    void handleDownloadPress();
+                  }}
+                  disabled={isDownloading}
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    isDownloading ? "Downloading activity" : "Download instructions and photo"
+                  }
+                  accessibilityHint="Saves instructions and the activity photo. Videos require an internet connection."
+                >
+                  {isDownloading ? <ActivityIndicator color="#153A7A" /> : <DownloadIcon />}
                 </TouchableOpacity>
                 <TouchableOpacity
                   style={styles.actionIconCircle}
@@ -1114,8 +1139,10 @@ export default function ActivityDetail({ activity, onBack, onOpenNotes }: Activi
             <View style={styles.notificationIconCircle}>
               <SuccessCheckIcon />
             </View>
-            <Text style={styles.notificationText} numberOfLines={1}>
-              {notification === "download" ? "Activity downloaded!" : "Activity bookmarked!"}
+            <Text style={styles.notificationText}>
+              {notification === "download"
+                ? "Saved for offline use. Videos need internet."
+                : "Activity bookmarked!"}
             </Text>
             <TouchableOpacity
               style={styles.notificationActionBtn}

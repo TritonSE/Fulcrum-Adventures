@@ -125,6 +125,7 @@ export type Activity = {
   selTags?: string[];
   isCompleted?: boolean;
   isDownloaded?: boolean;
+  downloadedImagePath?: string;
   isHistory?: boolean;
   isPlaylist?: boolean;
   lastViewedAt?: number;

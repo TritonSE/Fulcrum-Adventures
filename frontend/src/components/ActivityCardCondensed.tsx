@@ -6,6 +6,8 @@ import ClockIcon from "../../assets/icons/clock.svg";
 import GradCapIcon from "../../assets/icons/grad_cap.svg";
 import PeopleIcon from "../../assets/icons/people.svg";
 import { CATEGORY_COLORS, DEFAULT_CATEGORY_COLOR } from "../constants/activityColors";
+import { useActivities } from "../Context/useActivities";
+import { getActivityImageUri } from "../services/activityDownloads";
 import {
   formatDuration,
   formatGradeLevel,
@@ -31,6 +33,8 @@ export const ActivityCardCondensed: React.FC<ActivityCardCondensedProps> = ({
   onSaveToggle,
   contextCategory,
 }) => {
+  const { rememberActivity } = useActivities();
+  const imageUri = getActivityImageUri(activity);
   // Figure out which categories to show and how many are left over
   const displayCategories = getSortedCategories(
     activity.categories || activity.category,
@@ -40,11 +44,17 @@ export const ActivityCardCondensed: React.FC<ActivityCardCondensedProps> = ({
   const extraCount = displayCategories.length - 1;
 
   return (
-    <TouchableOpacity style={styles.card} onPress={onPress}>
+    <TouchableOpacity
+      style={styles.card}
+      onPress={() => {
+        rememberActivity(activity);
+        onPress?.();
+      }}
+    >
       <View style={styles.innerContainer}>
         <View style={styles.imageContainer}>
-          {activity.imageUrl ? (
-            <Image source={{ uri: activity.imageUrl }} style={styles.image} resizeMode="cover" />
+          {imageUri ? (
+            <Image source={{ uri: imageUri }} style={styles.image} resizeMode="cover" />
           ) : (
             <View style={styles.imagePlaceholder} />
           )}
@@ -115,6 +125,7 @@ export const ActivityCardCondensed: React.FC<ActivityCardCondensedProps> = ({
             style={styles.bookmarkButton}
             onPress={(e) => {
               e.stopPropagation();
+              rememberActivity(activity);
               onSaveToggle?.(activity.id);
             }}
           >

@@ -4,6 +4,7 @@ const LOCAL_STATE_FIELDS = [
   "isSaved",
   "isCompleted",
   "isDownloaded",
+  "downloadedImagePath",
   "isHistory",
   "isPlaylist",
   "lastViewedAt",

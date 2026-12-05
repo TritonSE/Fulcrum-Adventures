@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from "expo-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 
 import ActivityDetail from "../../components/ActivityDetail";
@@ -38,14 +38,23 @@ const styles = StyleSheet.create({
 
 export default function ActivityDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { activities } = useActivities();
+  const { activities, rememberActivity, markViewed } = useActivities();
   const contextActivity = activities.find((a) => a.id === id);
   const mockActivity = id ? getActivityById(id) : undefined;
   const initialActivity = contextActivity ?? mockActivity;
-  const [activity, setActivity] = useState<Activity | undefined>(initialActivity);
+  const [loadedActivity, setActivity] = useState<Activity | undefined>(initialActivity);
   const [isLoading, setIsLoading] = useState(!initialActivity);
   const [error, setError] = useState<string | null>(null);
   const [showNotes, setShowNotes] = useState(false);
+  const activity = contextActivity ?? (loadedActivity?.id === id ? loadedActivity : undefined);
+  const viewedIdRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!activity || viewedIdRef.current === activity.id) return;
+    viewedIdRef.current = activity.id;
+    rememberActivity(activity);
+    markViewed(activity.id);
+  }, [activity, rememberActivity, markViewed]);
 
   useEffect(() => {
     if (!id) return;
@@ -59,7 +68,9 @@ export default function ActivityDetailScreen() {
       try {
         const apiActivity = await activitiesApi.get(id);
         if (isMounted) {
-          setActivity(mapApiActivityToActivity(apiActivity));
+          const fetchedActivity = mapApiActivityToActivity(apiActivity);
+          rememberActivity(fetchedActivity);
+          setActivity(fetchedActivity);
         }
       } catch (loadError) {
         const message = loadError instanceof Error ? loadError.message : "Unable to load activity.";
@@ -80,7 +91,7 @@ export default function ActivityDetailScreen() {
     return () => {
       isMounted = false;
     };
-  }, [id, mockActivity]);
+  }, [id, mockActivity, rememberActivity]);
 
   if (isLoading && !activity) {
     return (

@@ -3,8 +3,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState } from "react-native";
 
 import { getActivityById } from "../data/mockActivities";
+import { downloadActivityPhoto, removeDownloadedPhoto } from "../services/activityDownloads";
 import { mapApiActivityToActivity } from "../services/activityMapper";
 import { activitiesApi } from "../services/api";
+import { applyActivityState } from "../utils/activityState";
+import { showToast } from "../utils/toast";
 
 import { ActivityContext } from "./activityContextValue";
 
@@ -67,6 +70,24 @@ function normalizePersistedState(value: unknown): PersistedActivityState {
   };
 }
 
+// Keep saved order independent of the server's catalog order.
+function orderBookmarks(activities: Activity[], savedIds: string[]) {
+  const order = new Map(savedIds.map((id, index) => [id, index]));
+  return [...activities].sort((a, b) => {
+    if (!a.isSaved && !b.isSaved) return 0;
+    if (!a.isSaved) return 1;
+    if (!b.isSaved) return -1;
+    return (order.get(a.id) ?? savedIds.length) - (order.get(b.id) ?? savedIds.length);
+  });
+}
+
+function upsertActivity(previous: Activity[], activity: Activity) {
+  const merged = applyActivityState([activity], previous)[0];
+  return previous.some((item) => item.id === activity.id)
+    ? previous.map((item) => (item.id === activity.id ? merged : item))
+    : [...previous, merged];
+}
+
 function mergeLocalActivityState(previous: Activity[], next: Activity[]) {
   const previousById = new Map(previous.map((activity) => [activity.id, activity]));
   const nextIds = new Set(next.map((activity) => activity.id));
@@ -83,6 +104,7 @@ function mergeLocalActivityState(previous: Activity[], next: Activity[]) {
       isSaved: previousActivity.isSaved,
       isCompleted: previousActivity.isCompleted,
       isDownloaded: previousActivity.isDownloaded,
+      downloadedImagePath: previousActivity.downloadedImagePath,
       isHistory: previousActivity.isHistory,
       isPlaylist: previousActivity.isPlaylist,
       lastViewedAt: previousActivity.lastViewedAt,
@@ -96,10 +118,14 @@ function mergeLocalActivityState(previous: Activity[], next: Activity[]) {
         activity.isCompleted ||
         activity.isDownloaded ||
         activity.isHistory ||
-        activity.isPlaylist),
+        activity.isPlaylist ||
+        typeof activity.lastViewedAt === "number"),
   );
 
-  return [...mergedActivities, ...localOnlyActivities];
+  return orderBookmarks(
+    [...mergedActivities, ...localOnlyActivities],
+    previous.filter((activity) => activity.isSaved).map((activity) => activity.id),
+  );
 }
 
 function applyPersistedActivityState(
@@ -114,10 +140,11 @@ function applyPersistedActivityState(
   );
   const playlistActivityIds = persistedState.playlists.flatMap((playlist) => playlist.activityIds);
 
-  const mergedActivities = activities.map((activity) => ({
+  const mergedActivities: Activity[] = activities.map((activity) => ({
     ...activity,
     isSaved: savedIds.has(activity.id),
     isDownloaded: downloadedIds.has(activity.id),
+    downloadedImagePath: snapshotById.get(activity.id)?.downloadedImagePath,
     lastViewedAt: persistedState.viewedActivityTimestamps[activity.id] ?? activity.lastViewedAt,
   }));
 
@@ -142,7 +169,7 @@ function applyPersistedActivityState(
     });
   });
 
-  return mergedActivities;
+  return orderBookmarks(mergedActivities, persistedState.savedActivityIds);
 }
 
 function createPersistedActivityState(
@@ -185,20 +212,50 @@ function addMockActivity(previous: Activity[], id: string, changes: Partial<Acti
 }
 
 export function ActivityProvider({ children }: { children: React.ReactNode }) {
-  const [activities, setActivities] = useState<Activity[]>([]);
+  const [activities, renderActivities] = useState<Activity[]>([]);
   const [isLoadingActivities, setIsLoadingActivities] = useState(true);
   const [activitiesError, setActivitiesError] = useState<string | null>(null);
   const [isUsingCachedActivities, setIsUsingCachedActivities] = useState(false);
-  const [playlists, setPlaylists] = useState<Playlist[]>([]);
+  const [playlists, renderPlaylists] = useState<Playlist[]>([]);
   const [hasLoadedLocalState, setHasLoadedLocalState] = useState(false);
   const currentActivitiesRef = useRef<Activity[]>([]);
   const lastSuccessfulActivitiesRef = useRef<Activity[]>([]);
   const persistedActivityStateRef = useRef<PersistedActivityState>(EMPTY_PERSISTED_STATE);
   const appStateRef = useRef<AppStateStatus>(AppState.currentState);
 
-  useEffect(() => {
-    currentActivitiesRef.current = activities;
-  }, [activities]);
+  const currentPlaylistsRef = useRef<Playlist[]>([]);
+  const localStateReadyRef = useRef(false);
+  const writeQueueRef = useRef<Promise<void>>(Promise.resolve());
+
+  // Update refs synchronously so overlapping saves always use the latest local changes.
+  const setActivities = useCallback(
+    (update: Activity[] | ((previous: Activity[]) => Activity[])) => {
+      const next = typeof update === "function" ? update(currentActivitiesRef.current) : update;
+      currentActivitiesRef.current = next;
+      renderActivities(next);
+    },
+    [],
+  );
+  const setPlaylists = useCallback(
+    (update: Playlist[] | ((previous: Playlist[]) => Playlist[])) => {
+      const next = typeof update === "function" ? update(currentPlaylistsRef.current) : update;
+      currentPlaylistsRef.current = next;
+      renderPlaylists(next);
+    },
+    [],
+  );
+  const enqueueWrite = useCallback(async (operation: () => Promise<void>) => {
+    const write = writeQueueRef.current.then(operation);
+    // A failed write must not prevent the next attempt from running.
+    writeQueueRef.current = write.catch(() => {});
+    return write;
+  }, []);
+  const rememberActivity = useCallback(
+    (activity: Activity) => {
+      setActivities((previous) => upsertActivity(previous, activity));
+    },
+    [setActivities],
+  );
 
   const refreshActivities = useCallback(async () => {
     setIsLoadingActivities(true);
@@ -232,7 +289,7 @@ export function ActivityProvider({ children }: { children: React.ReactNode }) {
     } finally {
       setIsLoadingActivities(false);
     }
-  }, []);
+  }, [setActivities]);
 
   useEffect(() => {
     void refreshActivities();
@@ -270,8 +327,9 @@ export function ActivityProvider({ children }: { children: React.ReactNode }) {
         persistedActivityStateRef.current = persistedState;
         setPlaylists(persistedState.playlists);
         setActivities((previous) => applyPersistedActivityState(previous, persistedState));
+        localStateReadyRef.current = true;
       } catch {
-        // Keep the app usable even if local storage is unavailable or corrupted.
+        showToast("Could not load saved activities. Restart the app before saving changes.");
       } finally {
         if (isMounted) setHasLoadedLocalState(true);
       }
@@ -282,39 +340,41 @@ export function ActivityProvider({ children }: { children: React.ReactNode }) {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [setActivities, setPlaylists]);
 
   useEffect(() => {
-    if (!hasLoadedLocalState || isLoadingActivities) return;
+    if (!hasLoadedLocalState || !localStateReadyRef.current) return;
 
-    const hasPersistedActivityState =
-      persistedActivityStateRef.current.savedActivityIds.length > 0 ||
-      persistedActivityStateRef.current.downloadedActivityIds.length > 0 ||
-      Object.keys(persistedActivityStateRef.current.viewedActivityTimestamps).length > 0;
+    void enqueueWrite(async () => {
+      const state = createPersistedActivityState(
+        currentActivitiesRef.current,
+        currentPlaylistsRef.current,
+      );
+      await AsyncStorage.setItem(LOCAL_ACTIVITY_STATE_KEY, JSON.stringify(state));
+      persistedActivityStateRef.current = state;
+    }).catch(() => {
+      showToast(
+        "Could not save your changes on this device. Check available storage and try again.",
+      );
+    });
+  }, [activities, hasLoadedLocalState, playlists, enqueueWrite]);
 
-    if (activities.length === 0 && hasPersistedActivityState) {
-      return;
-    }
-
-    const persistedState = createPersistedActivityState(activities, playlists);
-    persistedActivityStateRef.current = persistedState;
-
-    void AsyncStorage.setItem(LOCAL_ACTIVITY_STATE_KEY, JSON.stringify(persistedState));
-  }, [activities, hasLoadedLocalState, isLoadingActivities, playlists]);
-
-  const markViewed = (id: string) => {
-    const now = Date.now();
-    setActivities((prev) =>
-      prev.map((a) =>
-        a.id === id
-          ? {
-              ...a,
-              lastViewedAt: now,
-            }
-          : a,
-      ),
-    );
-  };
+  const markViewed = useCallback(
+    (id: string) => {
+      const now = Date.now();
+      setActivities((prev) =>
+        prev.map((a) =>
+          a.id === id
+            ? {
+                ...a,
+                lastViewedAt: now,
+              }
+            : a,
+        ),
+      );
+    },
+    [setActivities],
+  );
 
   const removeFromPlaylist = (playlistId: string, activityId: string) => {
     setPlaylists((prev) =>
@@ -402,14 +462,36 @@ export function ActivityProvider({ children }: { children: React.ReactNode }) {
     });
   };
 
-  const toggleDownload = (id: string) => {
-    setActivities((prev) => {
-      if (!prev.some((activity) => activity.id === id)) {
-        return addMockActivity(prev, id, { isDownloaded: true });
-      }
-
-      return prev.map((a) => (a.id === id ? { ...a, isDownloaded: !a.isDownloaded } : a));
+  const downloadActivity = async (activity: Activity) => {
+    if (!localStateReadyRef.current) {
+      throw new Error("Saved activities are still loading. Please try again in a moment.");
+    }
+    const previous = currentActivitiesRef.current.find((item) => item.id === activity.id);
+    const downloadedImagePath = await downloadActivityPhoto({
+      ...activity,
+      downloadedImagePath: previous?.downloadedImagePath,
     });
+    try {
+      await enqueueWrite(async () => {
+        const next = upsertActivity(currentActivitiesRef.current, activity).map((item) =>
+          item.id === activity.id ? { ...item, isDownloaded: true, downloadedImagePath } : item,
+        );
+        const state = createPersistedActivityState(next, currentPlaylistsRef.current);
+        await AsyncStorage.setItem(LOCAL_ACTIVITY_STATE_KEY, JSON.stringify(state));
+        // Commit only after storage succeeds; preserve changes made while the write was pending.
+        setActivities((current) =>
+          upsertActivity(current, activity).map((item) =>
+            item.id === activity.id ? { ...item, isDownloaded: true, downloadedImagePath } : item,
+          ),
+        );
+        persistedActivityStateRef.current = state;
+      });
+    } catch (error) {
+      if (downloadedImagePath && downloadedImagePath !== previous?.downloadedImagePath) {
+        removeDownloadedPhoto(downloadedImagePath);
+      }
+      throw error;
+    }
   };
 
   const toggleHistory = (id: string) => {
@@ -432,7 +514,8 @@ export function ActivityProvider({ children }: { children: React.ReactNode }) {
         isUsingCachedActivities,
         refreshActivities,
         toggleSaved,
-        toggleDownload,
+        downloadActivity,
+        rememberActivity,
         toggleHistory,
         togglePlaylist,
         reorderBookmarks,
